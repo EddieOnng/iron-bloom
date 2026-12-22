@@ -18,14 +18,14 @@ directory = "./dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "iron-bloom-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "fa330e89-c2a7-4cf6-bf1a-e965364d5b59"
 
 # ------------------------------------------------------------------
 # R2 — 商品图 / 详情图 / Blog 封面图
 # ------------------------------------------------------------------
 [[r2_buckets]]
 binding = "IMAGES"
-bucket_name = "iron-bloom-images"
+bucket_name = "store-media"
 
 # ------------------------------------------------------------------
 # KV — Astro Cloudflare 适配器默认用于 session 存储（本站鉴权靠 Access，
