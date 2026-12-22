@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPublishedPostBySlug } from '../../lib/db';
+import { renderMarkdown } from '../../lib/markdown';
+
+const { slug } = Astro.params;
+const db = Astro.locals.runtime.env.DB;
+const post = await getPublishedPostBySlug(db, slug || '');
+
+if (!post) {
+  return Astro.redirect('/journal');
+}
+
+const body = renderMarkdown(post.content);
+const date = post.published_at ? new Date(post.published_at * 1000).toISOString().slice(0, 10) : '';
+---
+
+<BaseLayout title={`${post.title} — Journal`}>
+  <article class="wrap max-w-4xl py-14">
+    <a href="/journal" class="mono text-xs tracking-widest text-ash hover:text-chalk">← ALL ENTRIES</a>
+
+    <header class="mt-12 border-b border-line pb-10">
+      <p class="mono text-[11px] tracking-widest text-ash">{date} / FIELD NOTES</p>
+      <h1 class="display mt-5 text-[clamp(2.5rem,6vw,4.5rem)]">{post.title}</h1>
+      <p class="mt-6 text-lg leading-relaxed text-ash">{post.excerpt}</p>
+    </header>
+
+    {post.cover_image && (
+      <div class="mt-10 aspect-[16/9] overflow-hidden border border-line bg-panel">
+        <img src={post.cover_image} alt="" class="h-full w-full object-cover" />
+      </div>
+    )}
+
+    <div class="prose-dark mt-12 text-base" set:html={body} />
+
+    <div class="mt-16 border-t border-line pt-8">
+      <a href="/shop" class="btn-solid">EXPLORE THE OBJECTS</a>
+    </div>
+  </article>
+</BaseLayout>

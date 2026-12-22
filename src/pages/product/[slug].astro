@@ -1,0 +1,177 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProductCard from '../../components/ProductCard.astro';
+import { getProductBySlug, parseImages, parseVariants } from '../../lib/db';
+import { formatMoney } from '../../lib/money';
+import { CATEGORY_LABELS, type Product } from '../../lib/types';
+
+const { slug } = Astro.params;
+const db = Astro.locals.runtime.env.DB;
+const product = await getProductBySlug(db, slug || '');
+
+if (!product) {
+  return Astro.redirect('/shop');
+}
+
+const images = parseImages(product.images);
+const variants = parseVariants(product.variants);
+const stockLabel = product.stock <= 0 ? 'SOLD OUT' : product.stock <= 5 ? 'LOW STOCK' : 'IN STOCK';
+const stockClass = product.stock <= 0 ? 'text-ash' : product.stock <= 5 ? 'text-ash' : 'text-chalk';
+
+// COMPLETE THE LOOK：优先推荐液态金属，其次推荐其它分类
+const { results: relatedRaw } = await db
+  .prepare("SELECT * FROM products WHERE status = 'active' AND id != ? ORDER BY (category = 'liquid-metal') DESC, created_at DESC LIMIT 4")
+  .bind(product.id)
+  .all<Product>();
+const related = (relatedRaw ?? []).slice(0, 4);
+---
+
+<BaseLayout title={`${product.name} — IRON BLOOM`}>
+  <div class="wrap py-10">
+    <nav class="mono mb-8 flex gap-2 text-[11px] tracking-widest text-ash">
+      <a href="/shop" class="hover:text-chalk">SHOP</a>
+      <span>/</span>
+      <a href={`/shop?category=${product.category}`} class="hover:text-chalk">{CATEGORY_LABELS[product.category]}</a>
+      <span>/</span>
+      <span class="text-chalk">{product.sku}</span>
+    </nav>
+
+    <div class="grid gap-12 lg:grid-cols-2">
+      <!-- Gallery -->
+      <div class="grid gap-4 md:grid-cols-2">
+        {images.map((src, i) => (
+          <div class="relative aspect-[3/4] overflow-hidden border border-line bg-panel">
+            <img src={src} alt={`${product.name} ${i + 1}`} loading={i === 0 ? 'eager' : 'lazy'} class="absolute inset-0 h-full w-full object-cover" />
+            <span class="mono absolute bottom-3 left-3 bg-ink/80 px-2 py-1 text-[10px] tracking-widest text-ash">FIG. 0{i + 1}</span>
+          </div>
+        ))}
+        {images.length === 0 && (
+          <div class="col-span-full aspect-[3/4] border border-line bg-panel">
+            <img src="/placeholder.svg" alt="" class="h-full w-full object-cover" />
+          </div>
+        )}
+      </div>
+
+      <!-- Info -->
+      <div class="lg:sticky lg:top-24 lg:self-start">
+        <div class="border-b border-line pb-8">
+          <p class="mono text-[11px] tracking-widest text-ash">{CATEGORY_LABELS[product.category]} / {product.sku}</p>
+          <h1 class="display mt-4 text-[clamp(2rem,4vw,3.25rem)]">{product.name}</h1>
+          {product.tagline && <p class="mono mt-4 text-xs tracking-wider text-ash">{product.tagline}</p>}
+          <div class="mt-6 flex items-baseline gap-4">
+            <span class="mono text-2xl">{formatMoney(product.price)}</span>
+            {product.compare_at_price && product.compare_at_price > product.price && (
+              <span class="mono text-sm text-ash line-through">{formatMoney(product.compare_at_price)}</span>
+            )}
+          </div>
+          <p class={`mono mt-4 flex items-center gap-2 text-xs tracking-widest ${stockClass}`}>
+            <span class="inline-block h-1.5 w-1.5 rounded-none" style={`background: currentColor`}></span>
+            {stockLabel} <span class="text-ash">/ {product.stock} UNITS</span>
+          </p>
+        </div>
+
+        <p class="border-b border-line py-7 text-sm leading-relaxed text-ash">{product.description}</p>
+
+        <div id="product-buy" class="border-b border-line py-7" data-product-id={product.id} data-sold-out={product.stock <= 0 ? '1' : '0'}>
+          {variants.map((group) => (
+            <div class="mb-6">
+              <p class="label mb-3">{group.name}</p>
+              <div class="flex flex-wrap gap-2" data-variant-group={group.name}>
+                {group.options.map((opt, i) => (
+                  <button
+                    type="button"
+                    class="variant-option mono border border-line px-4 py-2.5 text-xs tracking-wider transition-colors hover:border-chalk"
+                    data-value={opt}
+                    data-selected={i === 0 ? 'true' : 'false'}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+
+          <div class="mb-6">
+            <p class="label mb-3">QUANTITY</p>
+            <div class="inline-flex items-center border border-line">
+              <button id="qty-dec" type="button" class="mono px-4 py-2.5 text-ash hover:text-chalk">−</button>
+              <span id="qty-value" class="mono w-10 text-center text-sm">1</span>
+              <button id="qty-inc" type="button" class="mono px-4 py-2.5 text-ash hover:text-chalk">+</button>
+            </div>
+          </div>
+
+          <button id="add-to-cart" type="button" class="btn-solid w-full" disabled={product.stock <= 0}>
+            {product.stock <= 0 ? 'SOLD OUT' : 'ADD TO CART'}
+          </button>
+          <p class="mono mt-4 text-center text-[11px] tracking-wider text-ash">
+            WORLDWIDE TRACKED SHIPPING · FREE OVER $79 · SECURE PAYPAL CHECKOUT
+          </p>
+        </div>
+
+        <div class="mt-2">
+          <details class="accordion" open>
+            <summary>DIMENSIONS &amp; WEIGHT</summary>
+            <div class="acc-body">
+              {product.dimensions || '—'}<br />
+              {product.weight_g ? `${product.weight_g} G` : '—'}
+            </div>
+          </details>
+          <details class="accordion">
+            <summary>MATERIAL &amp; CARE</summary>
+            <div class="acc-body">{product.material_care || product.description}</div>
+          </details>
+          <details class="accordion">
+            <summary>SHIPPING &amp; RETURNS</summary>
+            <div class="acc-body">
+              Worldwide tracked shipping. Free over $79. Dispatched within 2–3 business days.
+              Returns accepted within 14 days on unworn items. See Shipping &amp; Returns for details.
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <!-- Complete the look -->
+    {related.length > 0 && (
+      <section class="mt-28 border-t border-line pt-14">
+        <p class="label mb-3">STYLED WITH</p>
+        <h2 class="display mb-10 text-3xl">COMPLETE THE LOOK</h2>
+        <div class="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4">
+          {related.map((p) => <ProductCard product={p} />)}
+        </div>
+      </section>
+    )}
+  </div>
+
+  <script is:inline define:vars={{ productId: product.id }}>
+    (function () {
+      var qty = 1;
+      var qtyValue = document.getElementById('qty-value');
+      document.getElementById('qty-dec')?.addEventListener('click', function () {
+        qty = Math.max(1, qty - 1); if (qtyValue) qtyValue.textContent = qty;
+      });
+      document.getElementById('qty-inc')?.addEventListener('click', function () {
+        qty = Math.min(10, qty + 1); if (qtyValue) qtyValue.textContent = qty;
+      });
+
+      var selected = {};
+      document.querySelectorAll('[data-variant-group]').forEach(function (group) {
+        var name = group.getAttribute('data-variant-group');
+        var first = group.querySelector('[data-selected="true"]');
+        selected[name] = first ? first.getAttribute('data-value') : null;
+        group.querySelectorAll('.variant-option').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            group.querySelectorAll('.variant-option').forEach(function (b) { b.setAttribute('data-selected', 'false'); });
+            btn.setAttribute('data-selected', 'true');
+            selected[name] = btn.getAttribute('data-value');
+          });
+        });
+      });
+
+      document.getElementById('add-to-cart')?.addEventListener('click', function () {
+        var variant = Object.keys(selected).length ? Object.keys(selected).map(function (k) { return selected[k]; }).join(' / ') : null;
+        if (window.IB_CART) window.IB_CART.add(productId, variant, qty);
+      });
+    })();
+  </script>
+</BaseLayout>

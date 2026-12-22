@@ -1,0 +1,138 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { envOf } from '../../lib/db';
+import { formatMoney } from '../../lib/money';
+import type { Coupon } from '../../lib/types';
+
+const db = envOf(Astro).DB;
+const { results } = await db.prepare('SELECT * FROM coupons ORDER BY created_at DESC').all<Coupon>();
+const coupons = results ?? [];
+---
+
+<AdminLayout title="COUPONS">
+  <div class="mb-8 flex items-center justify-between">
+    <p class="mono text-xs text-ash">{coupons.length} COUPONS</p>
+    <button id="btn-new" type="button" class="btn-solid">+ NEW COUPON</button>
+  </div>
+
+  <div class="overflow-x-auto border border-line">
+    <table class="w-full min-w-[760px] text-left text-sm">
+      <thead>
+        <tr class="border-b border-line label">
+          <th class="px-4 py-3">CODE</th>
+          <th class="px-4 py-3">DISCOUNT</th>
+          <th class="px-4 py-3">MIN ORDER</th>
+          <th class="px-4 py-3">USES</th>
+          <th class="px-4 py-3">EXPIRES</th>
+          <th class="px-4 py-3">STATE</th>
+          <th class="px-4 py-3 text-right">ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        {coupons.map((c) => (
+          <tr class="border-b border-line last:border-b-0">
+            <td class="mono px-4 py-3 text-xs">{c.code}</td>
+            <td class="mono px-4 py-3 text-xs">{c.type === 'percent' ? `${c.value}%` : formatMoney(c.value)}</td>
+            <td class="mono px-4 py-3 text-xs text-ash">{formatMoney(c.min_order)}</td>
+            <td class="mono px-4 py-3 text-xs">{c.used_count}{c.max_uses !== null ? ` / ${c.max_uses}` : ' / ∞'}</td>
+            <td class="mono px-4 py-3 text-xs text-ash">{c.expires_at ? new Date(c.expires_at * 1000).toISOString().slice(0, 10) : 'NEVER'}</td>
+            <td class="px-4 py-3"><span class="mono text-[11px] text-ash">{c.enabled ? 'ACTIVE' : 'DISABLED'}</span></td>
+            <td class="px-4 py-3 text-right">
+              <button type="button" class="btn-edit mono text-[11px] text-ash hover:text-chalk" data-id={c.id}>EDIT</button>
+              <span class="mono px-1 text-line">/</span>
+              <button type="button" class="btn-del mono text-[11px] text-ash hover:text-chalk" data-id={c.id}>DEL</button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="editor" class="mt-8 hidden border border-line bg-panel p-6">
+    <div class="mb-6 flex items-center justify-between">
+      <h2 id="editor-title" class="label text-chalk">NEW COUPON</h2>
+      <button id="btn-close" type="button" class="mono text-xs text-ash hover:text-chalk">CLOSE ✕</button>
+    </div>
+    <form id="coupon-form" class="grid gap-5 md:grid-cols-2">
+      <input type="hidden" id="f-id" />
+      <label class="block"><span class="label mb-2 block">CODE</span><input id="f-code" class="field" required /></label>
+      <label class="block">
+        <span class="label mb-2 block">TYPE</span>
+        <select id="f-type" class="field"><option value="percent">PERCENT</option><option value="fixed">FIXED AMOUNT</option></select>
+      </label>
+      <label class="block"><span class="label mb-2 block">VALUE (% OR USD)</span><input id="f-value" type="number" class="field" /></label>
+      <label class="block"><span class="label mb-2 block">MIN ORDER (USD)</span><input id="f-min" type="number" step="0.01" class="field" /></label>
+      <label class="block"><span class="label mb-2 block">MAX USES (BLANK = UNLIMITED)</span><input id="f-max" type="number" class="field" /></label>
+      <label class="block"><span class="label mb-2 block">EXPIRES AT</span><input id="f-expires" type="datetime-local" class="field" /></label>
+      <label class="flex items-center gap-3 md:col-span-2"><input id="f-enabled" type="checkbox" class="h-4 w-4" checked /><span class="label">ENABLED</span></label>
+      <div class="md:col-span-2 flex items-center justify-between">
+        <p id="form-msg" class="mono text-xs text-ash"></p>
+        <button type="submit" class="btn-solid">SAVE COUPON</button>
+      </div>
+    </form>
+  </div>
+
+  <script is:inline define:vars={{ couponData: JSON.stringify(coupons) }}>
+    (function () {
+      var coupons = JSON.parse(couponData || '[]');
+      var byId = {};
+      coupons.forEach(function (c) { byId[c.id] = c; });
+      var editor = document.getElementById('editor');
+      var msg = document.getElementById('form-msg');
+      function toLocalInput(ts) {
+        if (!ts) return '';
+        var d = new Date(ts * 1000);
+        var off = d.getTimezoneOffset() * 60000;
+        return new Date(d.getTime() - off).toISOString().slice(0, 16);
+      }
+      function fill(c) {
+        function set(id, v) { document.getElementById(id).value = v == null ? '' : v; }
+        set('f-id', c ? c.id : '');
+        set('f-code', c ? c.code : '');
+        set('f-type', c ? c.type : 'percent');
+        set('f-value', c ? c.value : '');
+        set('f-min', c ? (c.min_order / 100).toFixed(2) : '0');
+        set('f-max', c ? c.max_uses : '');
+        set('f-expires', c ? toLocalInput(c.expires_at) : '');
+        document.getElementById('f-enabled').checked = c ? !!c.enabled : true;
+        document.getElementById('editor-title').textContent = c ? 'EDIT COUPON' : 'NEW COUPON';
+        if (msg) msg.textContent = '';
+        editor.classList.remove('hidden');
+        editor.scrollIntoView({ behavior: 'smooth' });
+      }
+      document.getElementById('btn-new')?.addEventListener('click', function () { fill(null); });
+      document.getElementById('btn-close')?.addEventListener('click', function () { editor.classList.add('hidden'); });
+      document.querySelectorAll('.btn-edit').forEach(function (b) {
+        b.addEventListener('click', function () { fill(byId[b.getAttribute('data-id')]); });
+      });
+      document.querySelectorAll('.btn-del').forEach(function (b) {
+        b.addEventListener('click', async function () {
+          if (!confirm('Delete this coupon?')) return;
+          var r = await fetch('/api/admin/coupons/' + b.getAttribute('data-id'), { method: 'DELETE' });
+          if (r.ok) location.reload();
+        });
+      });
+      document.getElementById('coupon-form')?.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var payload = {
+          code: document.getElementById('f-code').value,
+          type: document.getElementById('f-type').value,
+          value: typeIsPercent() ? parseInt(document.getElementById('f-value').value || '0', 10) : Math.round(parseFloat(document.getElementById('f-value').value || '0') * 100),
+          min_order: Math.round(parseFloat(document.getElementById('f-min').value || '0') * 100),
+          max_uses: document.getElementById('f-max').value || null,
+          expires_at: document.getElementById('f-expires').value ? new Date(document.getElementById('f-expires').value).toISOString() : null,
+          enabled: document.getElementById('f-enabled').checked ? 1 : 0,
+        };
+        function typeIsPercent() { return document.getElementById('f-type').value === 'percent'; }
+        var id = document.getElementById('f-id').value;
+        var r = await fetch(id ? '/api/admin/coupons/' + id : '/api/admin/coupons', {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        var d = await r.json();
+        if (d.ok) location.reload(); else msg.textContent = d.error || 'SAVE FAILED';
+      });
+    })();
+  </script>
+</AdminLayout>

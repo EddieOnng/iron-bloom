@@ -1,0 +1,143 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { envOf } from '../../lib/db';
+import type { Post } from '../../lib/types';
+
+const db = envOf(Astro).DB;
+const { results } = await db.prepare('SELECT * FROM posts ORDER BY COALESCE(published_at, created_at) DESC').all<Post>();
+const posts = results ?? [];
+---
+
+<AdminLayout title="JOURNAL">
+  <div class="mb-8 flex items-center justify-between">
+    <p class="mono text-xs text-ash">{posts.length} ENTRIES</p>
+    <button id="btn-new" type="button" class="btn-solid">+ NEW ENTRY</button>
+  </div>
+
+  <div class="overflow-x-auto border border-line">
+    <table class="w-full min-w-[680px] text-left text-sm">
+      <thead>
+        <tr class="border-b border-line label">
+          <th class="px-4 py-3">TITLE</th>
+          <th class="px-4 py-3">STATUS</th>
+          <th class="px-4 py-3">PUBLISH AT</th>
+          <th class="px-4 py-3 text-right">ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        {posts.map((p) => (
+          <tr class="border-b border-line last:border-b-0">
+            <td class="px-4 py-3">
+              <div class="font-medium">{p.title}</div>
+              <div class="mono text-[11px] text-ash">/{p.slug}</div>
+            </td>
+            <td class="px-4 py-3"><span class="mono text-[11px] text-ash">{p.status.toUpperCase()}</span></td>
+            <td class="mono px-4 py-3 text-xs text-ash">
+              {p.published_at ? new Date(p.published_at * 1000).toISOString().replace('T', ' ').slice(0, 16) : '—'}
+            </td>
+            <td class="px-4 py-3 text-right">
+              <button type="button" class="btn-edit mono text-[11px] text-ash hover:text-chalk" data-id={p.id}>EDIT</button>
+              <span class="mono px-1 text-line">/</span>
+              <button type="button" class="btn-del mono text-[11px] text-ash hover:text-chalk" data-id={p.id}>DEL</button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="editor" class="mt-8 hidden border border-line bg-panel p-6">
+    <div class="mb-6 flex items-center justify-between">
+      <h2 id="editor-title" class="label text-chalk">NEW ENTRY</h2>
+      <button id="btn-close" type="button" class="mono text-xs text-ash hover:text-chalk">CLOSE ✕</button>
+    </div>
+    <form id="post-form" class="grid gap-5 md:grid-cols-2">
+      <input type="hidden" id="f-id" />
+      <label class="block"><span class="label mb-2 block">TITLE</span><input id="f-title" class="field" required /></label>
+      <label class="block"><span class="label mb-2 block">SLUG</span><input id="f-slug" class="field" required /></label>
+      <label class="block md:col-span-2"><span class="label mb-2 block">EXCERPT</span><input id="f-excerpt" class="field" /></label>
+      <label class="block md:col-span-2"><span class="label mb-2 block">COVER IMAGE URL</span><input id="f-cover" class="field" placeholder="https://… or /images/…" /></label>
+      <label class="block md:col-span-2">
+        <span class="label mb-2 block">CONTENT (MARKDOWN)</span>
+        <textarea id="f-content" rows="14" class="field mono text-xs"></textarea>
+      </label>
+      <label class="block">
+        <span class="label mb-2 block">STATUS</span>
+        <select id="f-status" class="field"><option value="draft">DRAFT</option><option value="published">PUBLISHED</option></select>
+      </label>
+      <label class="block">
+        <span class="label mb-2 block">PUBLISH AT (LEAVE BLANK = NOW)</span>
+        <input id="f-publish" type="datetime-local" class="field" />
+      </label>
+      <p class="mono text-[11px] text-ash md:col-span-2">
+        SCHEDULED POSTS GO LIVE AUTOMATICALLY — NO REBUILD REQUIRED.
+      </p>
+      <div class="md:col-span-2 flex items-center justify-between">
+        <p id="form-msg" class="mono text-xs text-ash"></p>
+        <button type="submit" class="btn-solid">SAVE ENTRY</button>
+      </div>
+    </form>
+  </div>
+
+  <script is:inline define:vars={{ postData: JSON.stringify(posts) }}>
+    (function () {
+      var posts = JSON.parse(postData || '[]');
+      var byId = {};
+      posts.forEach(function (p) { byId[p.id] = p; });
+      var editor = document.getElementById('editor');
+      var msg = document.getElementById('form-msg');
+      function toLocalInput(ts) {
+        if (!ts) return '';
+        var d = new Date(ts * 1000);
+        return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      }
+      function fill(p) {
+        function set(id, v) { document.getElementById(id).value = v == null ? '' : v; }
+        set('f-id', p ? p.id : '');
+        set('f-title', p ? p.title : '');
+        set('f-slug', p ? p.slug : '');
+        set('f-excerpt', p ? p.excerpt : '');
+        set('f-cover', p ? p.cover_image : '');
+        set('f-content', p ? p.content : '');
+        set('f-status', p ? p.status : 'draft');
+        set('f-publish', p ? toLocalInput(p.published_at) : '');
+        document.getElementById('editor-title').textContent = p ? 'EDIT ENTRY' : 'NEW ENTRY';
+        if (msg) msg.textContent = '';
+        editor.classList.remove('hidden');
+        editor.scrollIntoView({ behavior: 'smooth' });
+      }
+      document.getElementById('btn-new')?.addEventListener('click', function () { fill(null); });
+      document.getElementById('btn-close')?.addEventListener('click', function () { editor.classList.add('hidden'); });
+      document.querySelectorAll('.btn-edit').forEach(function (b) {
+        b.addEventListener('click', function () { fill(byId[b.getAttribute('data-id')]); });
+      });
+      document.querySelectorAll('.btn-del').forEach(function (b) {
+        b.addEventListener('click', async function () {
+          if (!confirm('Delete this entry?')) return;
+          var r = await fetch('/api/admin/posts/' + b.getAttribute('data-id'), { method: 'DELETE' });
+          if (r.ok) location.reload();
+        });
+      });
+      document.getElementById('post-form')?.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var payload = {
+          title: document.getElementById('f-title').value,
+          slug: document.getElementById('f-slug').value,
+          excerpt: document.getElementById('f-excerpt').value,
+          cover_image: document.getElementById('f-cover').value || null,
+          content: document.getElementById('f-content').value,
+          status: document.getElementById('f-status').value,
+          published_at: document.getElementById('f-publish').value ? new Date(document.getElementById('f-publish').value).toISOString() : null,
+        };
+        var id = document.getElementById('f-id').value;
+        var r = await fetch(id ? '/api/admin/posts/' + id : '/api/admin/posts', {
+          method: id ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        var d = await r.json();
+        if (d.ok) location.reload(); else msg.textContent = d.error || 'SAVE FAILED';
+      });
+    })();
+  </script>
+</AdminLayout>

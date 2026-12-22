@@ -1,0 +1,47 @@
+# IRON BLOOM — Cloudflare Workers config
+# Docs: https://docs.astro.build/en/guides/deploy/cloudflare/
+
+name = "iron-bloom"
+main = "./dist/_worker.js/index.js"
+compatibility_date = "2026-12-22"
+compatibility_flags = ["nodejs_compat"]
+
+# Astro 输出的静态资源（_astro/*、图片等）由 Workers static assets 提供
+[assets]
+binding = "ASSETS"
+directory = "./dist"
+
+# ------------------------------------------------------------------
+# D1 — 业务数据库（商品 / 优惠券 / 文章 / 订单）
+# database_id 创建数据库后由 `wrangler d1 create voidform-db` 返回，填入此处
+# ------------------------------------------------------------------
+[[d1_databases]]
+binding = "DB"
+database_name = "iron-bloom-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# ------------------------------------------------------------------
+# R2 — 商品图 / 详情图 / Blog 封面图
+# ------------------------------------------------------------------
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "iron-bloom-images"
+
+# ------------------------------------------------------------------
+# KV — Astro Cloudflare 适配器默认用于 session 存储（本站鉴权靠 Access，
+# 该绑定仅需存在即可，占用免费额度可忽略）。
+# id 由 `wrangler kv namespace create SESSION` 返回，填入此处
+# ------------------------------------------------------------------
+[[kv_namespaces]]
+binding = "SESSION"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# ------------------------------------------------------------------
+# 非敏感变量（可直接写在仓库）
+# 敏感变量必须用 `wrangler secret put <NAME>` 设置，切勿写进本文件：
+#   wrangler secret put PAYPAL_CLIENT_ID
+#   wrangler secret put PAYPAL_CLIENT_SECRET
+#   wrangler secret put PAYPAL_WEBHOOK_ID
+# ------------------------------------------------------------------
+[vars]
+PAYPAL_ENV = "sandbox" # sandbox | live

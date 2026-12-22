@@ -1,0 +1,51 @@
+---
+const year = new Date().getFullYear();
+const cols = [
+  {
+    title: 'SHOP',
+    links: [
+      { href: '/shop', label: 'All Objects' },
+      { href: '/shop?category=bags', label: 'Bags' },
+      { href: '/shop?category=liquid-metal', label: 'Liquid Metal' },
+      { href: '/shop?category=accessories', label: 'Accessories' },
+    ],
+  },
+  {
+    title: 'INFORMATION',
+    links: [
+      { href: '/journal', label: 'Journal' },
+      { href: '/info/shipping', label: 'Shipping' },
+      { href: '/info/returns', label: 'Returns' },
+      { href: '/info/privacy', label: 'Privacy' },
+      { href: '/info/contact', label: 'Contact' },
+    ],
+  },
+];
+---
+
+<footer class="mt-24 border-t border-line bg-panel">
+  <div class="wrap grid gap-12 py-16 md:grid-cols-4">
+    <div class="md:col-span-2">
+      <div class="display text-2xl">IRON<br /><span class="text-ash">BLOOM</span></div>
+      <p class="mono mt-6 max-w-sm text-xs leading-relaxed text-ash">
+        Heavy hardware. Fluid form. Objects built to outlive the season.
+      </p>
+    </div>
+    {cols.map((col) => (
+      <div>
+        <p class="label mb-5">{col.title}</p>
+        <ul class="space-y-3">
+          {col.links.map((link) => (
+            <li><a href={link.href} class="text-sm text-ash transition-colors hover:text-chalk">{link.label}</a></li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </div>
+  <div class="border-t border-line">
+    <div class="wrap flex flex-col gap-2 py-6 text-xs text-ash md:flex-row md:items-center md:justify-between">
+      <span class="mono">© {year} IRON BLOOM. ALL RIGHTS RESERVED.</span>
+      <span class="mono">DESIGNED IN THE DARK · SHIPPED WORLDWIDE</span>
+    </div>
+  </div>
+</footer>

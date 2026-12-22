@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const pages: Record<string, { title: string; body: string }> = {
+  shipping: { title: 'SHIPPING', body: 'Worldwide tracked shipping on every order. Standard delivery arrives in 7–14 business days depending on destination. Orders over $79 ship free; below that a flat $9.90 applies. You will receive a tracking number by email once dispatched.' },
+  returns: { title: 'RETURNS', body: 'Unworn items may be returned within 14 days of delivery. Contact us for a return authorization before sending anything back. Refunds are issued to the original payment method once the item is received and inspected. Sale items and made-to-order pieces are final sale.' },
+  privacy: { title: 'PRIVACY', body: 'We collect only the information required to process your order and deliver your parcel: contact details, shipping address and payment confirmation. We never sell personal data. Payment processing is handled by PayPal; we do not store card numbers. Data is retained only as long as needed to fulfil orders and meet legal obligations.' },
+  contact: { title: 'CONTACT', body: 'Questions about an order, an object, or a collaboration? Reach us at info@ironbloom.com. We answer within two business days. For order-specific enquiries, include your order reference.' },
+};
+
+const page = Astro.params.page || 'shipping';
+const info = pages[page] ?? pages.shipping;
+---
+
+<BaseLayout title={`${info.title} — IRON BLOOM`}>
+  <div class="wrap max-w-3xl py-20">
+    <p class="label mb-6">INFORMATION</p>
+    <h1 class="display text-[clamp(2.5rem,6vw,4rem)]">{info.title}</h1>
+    <p class="mt-10 text-lg leading-relaxed text-ash">{info.body}</p>
+    <div class="mt-14"><a href="/shop" class="btn-solid">BACK TO SHOP</a></div>
+  </div>
+</BaseLayout>

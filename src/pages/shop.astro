@@ -1,0 +1,80 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProductCard from '../components/ProductCard.astro';
+import type { Product, Category } from '../lib/types';
+
+const db = Astro.locals.runtime.env.DB;
+const category = Astro.url.searchParams.get('category') || 'all';
+const sort = Astro.url.searchParams.get('sort') || 'new';
+
+const validCategories = ['all', 'bags', 'liquid-metal', 'accessories'];
+const cat = validCategories.includes(category) ? category : 'all';
+
+let sql = "SELECT * FROM products WHERE status = 'active'";
+const binds: any[] = [];
+if (cat !== 'all') {
+  sql += ' AND category = ?';
+  binds.push(cat);
+}
+if (sort === 'price-asc') sql += ' ORDER BY price ASC';
+else if (sort === 'price-desc') sql += ' ORDER BY price DESC';
+else sql += ' ORDER BY featured DESC, created_at DESC';
+
+const { results } = await db.prepare(sql).bind(...binds).all<Product>();
+const products = results ?? [];
+
+const filterLink = (c: string) => `/shop?category=${c}${sort !== 'new' ? `&sort=${sort}` : ''}`;
+const sortLink = (s: string) => `/shop?category=${cat}${s !== 'new' ? `&sort=${s}` : ''}`;
+const filters: { value: string; label: string }[] = [
+  { value: 'all', label: 'ALL' },
+  { value: 'bags', label: 'BAGS' },
+  { value: 'liquid-metal', label: 'LIQUID METAL' },
+  { value: 'accessories', label: 'ACCESSORIES' },
+];
+const sorts: { value: string; label: string }[] = [
+  { value: 'new', label: 'FEATURED' },
+  { value: 'price-asc', label: 'PRICE ↑' },
+  { value: 'price-desc', label: 'PRICE ↓' },
+];
+---
+
+<BaseLayout title="SHOP — IRON BLOOM">
+  <div class="wrap py-14">
+    <p class="label mb-4">INDEX / SHOP</p>
+    <h1 class="display text-[clamp(2.5rem,6vw,4.5rem)]">ALL OBJECTS</h1>
+
+    <div class="mt-12 flex flex-col gap-6 border-y border-line py-5 md:flex-row md:items-center md:justify-between">
+      <nav class="flex flex-wrap gap-5" aria-label="Filter by category">
+        {filters.map((f) => (
+          <a
+            href={filterLink(f.value)}
+            class:list={['mono text-xs tracking-[0.14em] transition-colors', f.value === cat ? 'text-chalk' : 'text-ash hover:text-chalk']}
+          >
+            {f.label}
+          </a>
+        ))}
+      </nav>
+      <nav class="flex flex-wrap gap-5" aria-label="Sort by price">
+        <span class="label">SORT</span>
+        {sorts.map((s) => (
+          <a
+            href={sortLink(s.value)}
+            class:list={['mono text-xs tracking-[0.14em] transition-colors', s.value === sort ? 'text-chalk' : 'text-ash hover:text-chalk']}
+          >
+            {s.label}
+          </a>
+        ))}
+      </nav>
+    </div>
+
+    <p class="mono mt-6 text-[11px] text-ash">{products.length} OBJECTS</p>
+
+    {products.length ? (
+      <div class="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4">
+        {products.map((p) => <ProductCard product={p} />)}
+      </div>
+    ) : (
+      <div class="mono py-24 text-center text-xs tracking-widest text-ash">NO OBJECTS IN THIS INDEX.</div>
+    )}
+  </div>
+</BaseLayout>

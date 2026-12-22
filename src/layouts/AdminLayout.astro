@@ -1,0 +1,60 @@
+---
+// 后台布局：鉴权由 Cloudflare Zero Trust (Access) 在边缘完成，此处只有导航与样式。
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+}
+const { title = 'Admin' } = Astro.props;
+const path = Astro.url.pathname;
+const nav = [
+  { href: '/admin', label: 'OVERVIEW', match: (p: string) => p === '/admin' || p === '/admin/' },
+  { href: '/admin/products', label: 'PRODUCTS', match: (p: string) => p.startsWith('/admin/products') },
+  { href: '/admin/coupons', label: 'COUPONS', match: (p: string) => p.startsWith('/admin/coupons') },
+  { href: '/admin/posts', label: 'JOURNAL', match: (p: string) => p.startsWith('/admin/posts') },
+  { href: '/admin/orders', label: 'ORDERS', match: (p: string) => p.startsWith('/admin/orders') },
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title} — Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  </head>
+  <body class="min-h-screen bg-ink text-chalk">
+    <div class="flex min-h-screen flex-col lg:flex-row">
+      <aside class="w-full shrink-0 border-b border-line lg:w-60 lg:border-b-0 lg:border-r">
+        <div class="p-6">
+          <a href="/admin" class="display block text-lg">IB<span class="text-ash">/ADMIN</span></a>
+          <p class="label mt-2"> secured by access</p>
+        </div>
+        <nav class="flex flex-wrap gap-1 px-4 pb-4 lg:flex-col lg:gap-0 lg:px-0 lg:pb-0">
+          {nav.map((item) => (
+            <a
+              href={item.href}
+              class:list={[
+                'mono block px-3 py-3 text-xs tracking-widest transition-colors',
+                item.match(path) ? 'bg-chalk text-ink' : 'text-ash hover:text-chalk',
+              ]}
+            >
+              {item.label}
+            </a>
+          ))}
+          <a href="/" target="_blank" class="mono block px-3 py-3 text-xs tracking-widest text-ash hover:text-chalk">VIEW STORE ↗</a>
+        </nav>
+      </aside>
+      <div class="min-w-0 flex-1">
+        <header class="flex items-center justify-between border-b border-line px-6 py-4">
+          <h1 class="label text-chalk">{title}</h1>
+          <span class="label">ib / control</span>
+        </header>
+        <div class="p-6"><slot /></div>
+      </div>
+    </div>
+  </body>
+</html>

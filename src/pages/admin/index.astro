@@ -1,0 +1,40 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { envOf } from '../../lib/db';
+
+const db = envOf(Astro).DB;
+const products = await db.prepare("SELECT count(*) AS n FROM products").first<any>();
+const orders = await db.prepare("SELECT count(*) AS n FROM orders").first<any>();
+const paid = await db.prepare("SELECT count(*) AS n FROM orders WHERE status = 'paid'").first<any>();
+const pending = await db.prepare("SELECT count(*) AS n FROM orders WHERE status = 'pending'").first<any>();
+const coupons = await db.prepare("SELECT count(*) AS n FROM coupons").first<any>();
+const posts = await db.prepare("SELECT count(*) AS n FROM posts").first<any>();
+
+const cards = [
+  { label: 'PRODUCTS', value: products?.n ?? 0, href: '/admin/products' },
+  { label: 'ORDERS', value: orders?.n ?? 0, href: '/admin/orders' },
+  { label: 'PAID', value: paid?.n ?? 0, href: '/admin/orders?status=paid' },
+  { label: 'PENDING', value: pending?.n ?? 0, href: '/admin/orders?status=pending' },
+  { label: 'COUPONS', value: coupons?.n ?? 0, href: '/admin/coupons' },
+  { label: 'JOURNAL', value: posts?.n ?? 0, href: '/admin/posts' },
+];
+---
+
+<AdminLayout title="OVERVIEW">
+  <div class="grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+    {cards.map((c) => (
+      <a href={c.href} class="bg-ink p-6 transition-colors hover:bg-panel">
+        <p class="label">{c.label}</p>
+        <p class="mono mt-4 text-3xl">{String(c.value).padStart(2, '0')}</p>
+      </a>
+    ))}
+  </div>
+
+  <div class="mt-8 border border-line p-6">
+    <p class="label mb-3">ACCESS STATUS</p>
+    <p class="text-sm leading-relaxed text-ash">
+      This area is protected by Cloudflare Zero Trust (Access). Only authenticated identities
+      can reach <span class="mono text-chalk">/admin</span> and <span class="mono text-chalk">/api/admin/*</span>.
+    </p>
+  </div>
+</AdminLayout>

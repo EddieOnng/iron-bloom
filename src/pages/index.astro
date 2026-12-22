@@ -1,0 +1,129 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProductCard from '../components/ProductCard.astro';
+import { envOf, getPublishedPosts, parseImages } from '../lib/db';
+import type { Product } from '../lib/types';
+
+const db = Astro.locals.runtime.env.DB;
+const { results } = await db
+  .prepare("SELECT * FROM products WHERE status = 'active' ORDER BY featured DESC, created_at DESC LIMIT 8")
+  .all<Product>();
+const products = results ?? [];
+const posts = await getPublishedPosts(db, 3);
+
+const categories = [
+  { href: '/shop?category=bags', label: 'BAGS', note: 'STRUCTURED / HARDWARE' },
+  { href: '/shop?category=liquid-metal', label: 'LIQUID METAL', note: 'SCULPTURAL / REFLECTIVE' },
+  { href: '/shop?category=accessories', label: 'ACCESSORIES', note: 'SMALL OBJECTS' },
+];
+---
+
+<BaseLayout title="IRON BLOOM — Heavy Hardware. Fluid Form.">
+  <!-- Hero -->
+  <section class="relative border-b border-line">
+    <div class="wrap grid items-center gap-12 py-20 md:min-h-[78vh] md:grid-cols-2 md:py-0">
+      <div class="order-2 md:order-1">
+        <p class="label mb-6">DROP 001 / OBJECTS FOR THE DARK</p>
+        <h1 class="display text-[clamp(3rem,8vw,6.5rem)]">
+          HEAVY<br />HARDWARE.<br /><span class="text-ash">FLUID FORM.</span>
+        </h1>
+        <p class="mono mt-8 max-w-md text-sm leading-relaxed text-ash">
+          Dark avant-garde bags & sculptural liquid metal jewelry.
+        </p>
+        <div class="mt-10 flex flex-wrap gap-4">
+          <a href="/shop" class="btn-solid">SHOP THE DROP</a>
+          <a href="/journal" class="btn-ghost">READ THE JOURNAL</a>
+        </div>
+      </div>
+      <div class="order-1 md:order-2">
+        <div class="relative aspect-[4/5] border border-line bg-panel">
+          {products[0] && (
+            <img
+              src={parseImages(products[0].images)[0] || '/placeholder.svg'}
+              alt={products[0].name}
+              class="absolute inset-0 h-full w-full object-cover"
+            />
+          )}
+          <span class="mono absolute bottom-4 left-4 bg-ink/80 px-2 py-1 text-[10px] tracking-widest">FIG. 01</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Categories -->
+  <section class="wrap border-b border-line py-16">
+    <p class="label mb-8">INDEX / 01</p>
+    <div class="grid gap-px border border-line bg-line md:grid-cols-3">
+      {categories.map((c, i) => (
+        <a href={c.href} class="group bg-ink p-8 transition-colors hover:bg-panel">
+          <span class="mono text-[11px] text-ash">0{i + 1}</span>
+          <h2 class="display mt-6 text-2xl">{c.label}</h2>
+          <p class="mono mt-3 text-[11px] tracking-wider text-ash">{c.note}</p>
+          <span class="mono mt-8 inline-block text-xs tracking-widest group-hover:text-chalk">EXPLORE ↗</span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <!-- New arrivals -->
+  <section class="wrap py-20">
+    <div class="mb-10 flex items-end justify-between">
+      <div>
+        <p class="label mb-3">INDEX / 02</p>
+        <h2 class="display text-3xl">NEW OBJECTS</h2>
+      </div>
+      <a href="/shop" class="mono text-xs tracking-widest text-ash hover:text-chalk">VIEW ALL ↗</a>
+    </div>
+    <div class="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4">
+      {products.map((p) => <ProductCard product={p} />)}
+    </div>
+  </section>
+
+  <!-- Manifesto -->
+  <section class="border-y border-line bg-panel">
+    <div class="wrap grid gap-10 py-20 md:grid-cols-2 md:items-center">
+      <h2 class="display text-[clamp(2rem,5vw,4rem)]">
+        BUILT TO<br /><span class="text-ash">OUTLIVE THE SEASON.</span>
+      </h2>
+      <div class="space-y-6 text-ash">
+        <p class="max-w-lg leading-relaxed">
+          We work in dense leather, gunmetal and polished steel. Every rivet is placed with intent.
+          Every fold is left deliberately irregular. Nothing here is designed to be precious —
+          it is designed to be worn, scratched and carried until it becomes yours.
+        </p>
+        <p class="mono text-xs tracking-widest">MASS / FORM / PATINA</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Journal -->
+  {posts.length > 0 && (
+    <section class="wrap py-20">
+      <div class="mb-10 flex items-end justify-between">
+        <div>
+          <p class="label mb-3">INDEX / 03</p>
+          <h2 class="display text-3xl">FROM THE JOURNAL</h2>
+        </div>
+        <a href="/journal" class="mono text-xs tracking-widest text-ash hover:text-chalk">ALL ENTRIES ↗</a>
+      </div>
+      <div class="grid gap-8 md:grid-cols-3">
+        {posts.map((post) => (
+          <a href={`/journal/${post.slug}`} class="group border border-line">
+            {post.cover_image && (
+              <div class="aspect-[16/10] overflow-hidden bg-panel">
+                <img src={post.cover_image} alt="" loading="lazy" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              </div>
+            )}
+            <div class="p-6">
+              <p class="mono text-[11px] tracking-widest text-ash">
+                {post.published_at ? new Date(post.published_at * 1000).toISOString().slice(0, 10) : ''}
+              </p>
+              <h3 class="display mt-3 text-lg">{post.title}</h3>
+              <p class="mt-3 text-sm leading-relaxed text-ash">{post.excerpt}</p>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+</BaseLayout>

@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { envOf } from '../../lib/db';
+
+const localOrderId = Astro.url.searchParams.get('order') || '';
+const db = envOf(Astro).DB;
+const order = localOrderId
+  ? await db.prepare('SELECT id, status, total, email, created_at FROM orders WHERE id = ?').bind(localOrderId).first<any>()
+  : null;
+---
+
+<BaseLayout title="ORDER RECEIVED — IRON BLOOM">
+  <div class="wrap max-w-2xl py-24">
+    <p class="label mb-6">ORDER / RECEIVED</p>
+    <h1 class="display text-[clamp(2.5rem,6vw,4rem)]">PAYMENT<br /><span class="text-ash">CONFIRMED.</span></h1>
+    <p class="mt-8 leading-relaxed text-ash">
+      Your order has been captured. A confirmation will be sent to your email.
+      Stock is reserved and your parcel will be dispatched within 2–3 business days.
+    </p>
+    {order && (
+      <dl class="mono mt-10 space-y-3 border-y border-line py-6 text-sm">
+        <div class="flex justify-between"><dt class="text-ash">ORDER REF</dt><dd>{order.id}</dd></div>
+        <div class="flex justify-between"><dt class="text-ash">STATUS</dt><dd>{order.status.toUpperCase()}</dd></div>
+        <div class="flex justify-between"><dt class="text-ash">TOTAL</dt><dd>${(order.total / 100).toFixed(2)}</dd></div>
+      </dl>
+    )}
+    <div class="mt-10 flex flex-wrap gap-4">
+      <a href="/shop" class="btn-solid">CONTINUE SHOPPING</a>
+    </div>
+  </div>
+</BaseLayout>

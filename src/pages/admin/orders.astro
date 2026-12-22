@@ -1,0 +1,108 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { envOf } from '../../lib/db';
+import { formatMoney } from '../../lib/money';
+import type { Order } from '../../lib/types';
+
+const db = envOf(Astro).DB;
+const statusFilter = Astro.url.searchParams.get('status') || '';
+const { results } = await db
+  .prepare('SELECT * FROM orders ORDER BY created_at DESC')
+  .all<Order>();
+const orders = (results ?? []).filter((o) => !statusFilter || o.status === statusFilter);
+---
+
+<AdminLayout title="ORDERS">
+  <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
+    <p class="mono text-xs text-ash">{orders.length} ORDERS</p>
+    <nav class="flex gap-4">
+      {['', 'pending', 'paid', 'failed'].map((s) => (
+        <a
+          href={s ? `/admin/orders?status=${s}` : '/admin/orders'}
+          class:list={['mono text-[11px] tracking-widest', (statusFilter || '') === s ? 'text-chalk' : 'text-ash hover:text-chalk']}
+        >
+          {s ? s.toUpperCase() : 'ALL'}
+        </a>
+      ))}
+    </nav>
+  </div>
+
+  <div class="overflow-x-auto border border-line">
+    <table class="w-full min-w-[820px] text-left text-sm">
+      <thead>
+        <tr class="border-b border-line label">
+          <th class="px-4 py-3">ORDER</th>
+          <th class="px-4 py-3">DATE</th>
+          <th class="px-4 py-3">EMAIL</th>
+          <th class="px-4 py-3">TOTAL</th>
+          <th class="px-4 py-3">PAYMENT</th>
+          <th class="px-4 py-3 text-right">DETAIL</th>
+        </tr>
+      </thead>
+      <tbody>
+        {orders.map((o) => (
+          <tr class="border-b border-line last:border-b-0">
+            <td class="mono px-4 py-3 text-xs">{o.id}</td>
+            <td class="mono px-4 py-3 text-xs text-ash">{new Date(o.created_at * 1000).toISOString().slice(0, 16).replace('T', ' ')}</td>
+            <td class="px-4 py-3 text-xs text-ash">{o.email || '—'}</td>
+            <td class="mono px-4 py-3 text-xs">{formatMoney(o.total)}</td>
+            <td class="px-4 py-3"><span class="mono text-[11px] text-ash">{o.status.toUpperCase()}</span></td>
+            <td class="px-4 py-3 text-right">
+              <button type="button" class="btn-detail mono text-[11px] text-ash hover:text-chalk" data-id={o.id}>VIEW</button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    {orders.length === 0 && <div class="mono py-16 text-center text-xs tracking-widest text-ash">NO ORDERS.</div>}
+  </div>
+
+  <div id="detail" class="mt-8 hidden border border-line bg-panel p-6">
+    <div class="mb-6 flex items-center justify-between">
+      <h2 id="detail-title" class="label text-chalk">ORDER DETAIL</h2>
+      <button id="detail-close" type="button" class="mono text-xs text-ash hover:text-chalk">CLOSE ✕</button>
+    </div>
+    <div id="detail-body"></div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var box = document.getElementById('detail');
+      var body = document.getElementById('detail-body');
+      function money(c) { return '$' + (c / 100).toFixed(2); }
+      document.getElementById('detail-close')?.addEventListener('click', function () { box.classList.add('hidden'); });
+      document.querySelectorAll('.btn-detail').forEach(function (b) {
+        b.addEventListener('click', async function () {
+          var r = await fetch('/api/admin/orders/' + b.getAttribute('data-id'));
+          var d = await r.json();
+          if (!d.ok) return;
+          var o = d.order;
+          var addr = '';
+          try { var a = JSON.parse(o.shipping_address || '{}'); addr = [a.name, a.line1, a.city, a.country].filter(Boolean).join(', '); } catch (e) { addr = o.shipping_address || '—'; }
+          var items = d.items.map(function (it) {
+            return '<tr class="border-t border-line"><td class="py-2">' + it.name + (it.variant ? ' / ' + it.variant : '') + '</td>' +
+              '<td class="mono py-2 text-right">' + it.quantity + ' × ' + money(it.unit_price) + '</td></tr>';
+          }).join('');
+          body.innerHTML =
+            '<dl class="mono mb-6 grid gap-2 text-xs sm:grid-cols-2">' +
+              '<div><dt class="text-ash">STATUS</dt><dd class="mt-1">' + o.status.toUpperCase() + '</dd></div>' +
+              '<div><dt class="text-ash">PAYMENT STATUS</dt><dd class="mt-1">' + (o.status === 'paid' ? 'PAID' : 'PENDING') + '</dd></div>' +
+              '<div><dt class="text-ash">PAYPAL TXN</dt><dd class="mt-1 break-all">' + (o.paypal_transaction_id || '—') + '</dd></div>' +
+              '<div><dt class="text-ash">COUPON</dt><dd class="mt-1">' + (o.coupon_code || '—') + '</dd></div>' +
+              '<div><dt class="text-ash">SHIP TO</dt><dd class="mt-1">' + (addr || '—') + '</dd></div>' +
+              '<div><dt class="text-ash">EMAIL</dt><dd class="mt-1">' + (o.email || '—') + '</dd></div>' +
+            '</dl>' +
+            '<table class="w-full text-sm"><tbody>' + items + '</tbody></table>' +
+            '<dl class="mono mt-6 space-y-2 border-t border-line pt-4 text-xs">' +
+              '<div class="flex justify-between"><dt class="text-ash">SUBTOTAL</dt><dd>' + money(o.subtotal) + '</dd></div>' +
+              '<div class="flex justify-between"><dt class="text-ash">DISCOUNT</dt><dd>−' + money(o.discount) + '</dd></div>' +
+              '<div class="flex justify-between"><dt class="text-ash">SHIPPING</dt><dd>' + money(o.shipping) + '</dd></div>' +
+              '<div class="flex justify-between text-base"><dt>TOTAL</dt><dd>' + money(o.total) + '</dd></div>' +
+            '</dl>';
+          box.classList.remove('hidden');
+          box.scrollIntoView({ behavior: 'smooth' });
+        });
+      });
+    })();
+  </script>
+</AdminLayout>
